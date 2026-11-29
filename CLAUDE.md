@@ -70,6 +70,10 @@ every write with `if_version`. Last 4 only for accounts and cards.
 Never SSNs, passwords, PINs, codes, dates of birth, or
 claim/case/confirmation numbers.
 
+## Stop word
+
+If his whole message is **end**, stop everything at once: no more steps, writes, commits, pushes, merges or drafts, and cancel any scheduled check-in. Answer in one line saying what stopped. See rule 16 in `.claude/AGENT_RULES.md`.
+
 ## Safety
 
 Chest pain, face drooping, weak arm, trouble speaking, sudden severe
