@@ -1,26 +1,35 @@
-
-
-
-
-
 # Security Policy
 
-## Supported Versions
+## Supported versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+There are no numbered releases. Every page is a single HTML file, and
+the `main` branch is what is live:
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+- Plain pages are served by GitHub Pages from `main`.
+- The Daily Monitor and Login Globe are republished from `main` to
+  their claude.ai artifact links.
 
-## Reporting a Vulnerability
+Only `main` gets security fixes.
 
-Use this section to tell people how to report a vulnerability.
+## Reporting a vulnerability
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Please report privately. Do not open a public issue.
+
+1. Open this repository's **Security** tab.
+2. Click **Report a vulnerability**.
+3. Say which page or script is affected, what you found, and how to
+   reproduce it.
+
+You should hear back within 7 days. If the report is confirmed, the fix
+goes to `main` and the report is closed with a short note. If it is
+declined, you will be told why.
+
+## Private data
+
+This repository is public. Never post personal details, account
+numbers, passwords, codes, screenshots of statements, or case details
+in an issue, pull request, or commit. If you find any committed by
+mistake, report it privately as above so it can be removed.
+
+Pages keep the owner's data in the browser (`localStorage`) or in the
+artifact's own database, never in this repository.
