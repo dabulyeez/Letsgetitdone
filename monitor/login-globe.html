@@ -102,7 +102,7 @@ a { color: var(--accent); }
   <h1>Login Globe</h1>
   <span class="live" id="live">Connecting</span>
   <div class="views" role="group" aria-label="Map view">
-    <button id="v3d" aria-pressed="true">3D globe</button><button id="v2d" aria-pressed="false">Flat map</button><a id="vstreet" class="street" href="street-map.html">Street map</a>
+    <button id="v3d" aria-pressed="true">3D globe</button><button id="v2d" aria-pressed="false">Flat map</button><a id="vstreet" class="street" href="https://dabulyeez.github.io/Letsgetitdone/monitor/street-map.html">Street map</a>
   </div>
   <div class="pills" id="pills"></div>
 </header>
@@ -209,7 +209,7 @@ $("v3d").onclick = () => setView("3d");
 $("v2d").onclick = () => setView("2d");
 
 function fly(lat, lon) {
-  $("vstreet").href = `street-map.html?lat=${lat}&lon=${lon}`;
+  $("vstreet").href = `https://dabulyeez.github.io/Letsgetitdone/monitor/street-map.html?lat=${lat}&lon=${lon}`;
   if (view === "2d") return zoomFlat(lat, lon);
   globe.controls().autoRotate = false;
   globe.pointOfView({ lat, lng: lon, altitude: 0.7 }, 1600);

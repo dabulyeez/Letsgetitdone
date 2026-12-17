@@ -109,7 +109,7 @@ page is one self-contained HTML file.
   `.claude/skills/deploy/SKILL.md`), never as a new artifact. The Daily
   Monitor's database is **the board**.
 - **Plain browser pages** (`index.html`, `monitor/live-watch.html`,
-  `ip-watch.html`, `ip-globe.html`, `street-map.html`). They are served by
+  `monitor/ip-watch.html`, `monitor/ip-globe.html`, `monitor/street-map.html`). They are served by
   GitHub Pages from the root of `main`
   (`.github/workflows/jekyll-gh-pages.yml` deploys on every push to
   `main`), use only public CORS APIs, and keep the owner's data in
