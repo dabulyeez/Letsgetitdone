@@ -1,0 +1,630 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Daily Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Figtree:wght@400;500;600&display=swap">
+<style>
+/* Layout: one column, phone first. Summary and "Right now" on top, then task groups, agents, activity. */
+:root {
+  --bg: #eef3f3;
+  --surface: #ffffff;
+  --surface-2: #e3ecec;
+  --ink: #12282b;
+  --ink-soft: #4b6266;
+  --line: #cfdcdc;
+  --accent: #0e7468;
+  --accent-ink: #ffffff;
+  --todo: #6a7f83;
+  --doing: #a15c07;
+  --doing-bg: #fbeed6;
+  --done: #1d7a3c;
+  --done-bg: #dcf2e3;
+  --blocked: #b3261e;
+  --blocked-bg: #fbe1de;
+  --font-display: "Sora", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Figtree", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c1a1c;
+    --surface: #132527;
+    --surface-2: #1b3134;
+    --ink: #e6f1f0;
+    --ink-soft: #9db5b6;
+    --line: #26413f;
+    --accent: #4fd1bf;
+    --accent-ink: #062320;
+    --todo: #8fa6a8;
+    --doing: #f0b45a;
+    --doing-bg: #3a2b0e;
+    --done: #62d287;
+    --done-bg: #12361f;
+    --blocked: #ff8a80;
+    --blocked-bg: #3d1714;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c1a1c;
+  --surface: #132527;
+  --surface-2: #1b3134;
+  --ink: #e6f1f0;
+  --ink-soft: #9db5b6;
+  --line: #26413f;
+  --accent: #4fd1bf;
+  --accent-ink: #062320;
+  --todo: #8fa6a8;
+  --doing: #f0b45a;
+  --doing-bg: #3a2b0e;
+  --done: #62d287;
+  --done-bg: #12361f;
+  --blocked: #ff8a80;
+  --blocked-bg: #3d1714;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.45;
+  padding-inline: 16px;
+  padding-block: 20px 48px;
+}
+.wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.05rem; font-weight: 600; }
+.sub { color: var(--ink-soft); margin: 2px 0 0; font-size: 0.95rem; }
+.label { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); font-weight: 600; }
+
+.summary { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.sum-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.big { font-family: var(--font-display); font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.big small { font-size: 1rem; color: var(--ink-soft); font-weight: 500; }
+.bar { height: 10px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--done); border-radius: 99px; transition: width 0.4s ease; }
+.counts { display: flex; gap: 8px; flex-wrap: wrap; }
+.pill { font-size: 0.8rem; font-weight: 600; padding: 3px 10px; border-radius: 99px; background: var(--surface-2); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.pill.doing { background: var(--doing-bg); color: var(--doing); }
+.pill.done { background: var(--done-bg); color: var(--done); }
+.pill.blocked { background: var(--blocked-bg); color: var(--blocked); }
+
+.now { background: var(--accent); color: var(--accent-ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 4px; }
+.now .label { color: inherit; opacity: 0.8; }
+.now .now-title { font-family: var(--font-display); font-size: 1.2rem; font-weight: 600; }
+.now .now-note { opacity: 0.9; font-size: 0.95rem; }
+
+section { display: flex; flex-direction: column; gap: 10px; }
+.list { display: flex; flex-direction: column; gap: 8px; }
+.task { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
+.task.done { opacity: 0.75; }
+.check { appearance: none; border: 2px solid var(--todo); background: transparent; width: 32px; height: 32px; border-radius: 50%; padding: 0; cursor: pointer; display: grid; place-items: center; color: var(--accent-ink); font: 700 16px/1 var(--font-body); }
+.check:focus-visible, .task button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.check[data-s="doing"] { border-color: var(--doing); background: var(--doing); }
+.check[data-s="done"] { border-color: var(--done); background: var(--done); }
+.check[data-s="blocked"] { border-color: var(--blocked); background: var(--blocked); }
+.t-main { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.t-title { font-weight: 600; overflow-wrap: anywhere; }
+.task.done .t-title { text-decoration: line-through; text-decoration-thickness: 1px; }
+.t-note { color: var(--ink-soft); font-size: 0.92rem; overflow-wrap: anywhere; }
+.t-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 0.8rem; color: var(--ink-soft); }
+.tag { padding: 2px 8px; border-radius: 6px; background: var(--surface-2); font-weight: 600; }
+.tag.you { background: var(--doing-bg); color: var(--doing); }
+.state { font-weight: 600; }
+.state[data-s="doing"] { color: var(--doing); }
+.state[data-s="done"] { color: var(--done); }
+.state[data-s="blocked"] { color: var(--blocked); }
+
+.agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+.agent { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.agent h3 { font-size: 0.98rem; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.agent .role { color: var(--ink-soft); font-size: 0.9rem; }
+.agent .last { font-size: 0.88rem; overflow-wrap: anywhere; }
+.dot { font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--surface-2); color: var(--ink-soft); }
+.dot[data-s="ran"] { background: var(--done-bg); color: var(--done); }
+.dot[data-s="working"] { background: var(--doing-bg); color: var(--doing); }
+
+.log { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px 12px; }
+.entry { display: grid; grid-template-columns: 5.2rem 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
+.entry:last-child { border-bottom: 0; }
+.entry time { color: var(--ink-soft); font-variant-numeric: tabular-nums; font-size: 0.82rem; }
+.entry b { font-weight: 600; }
+.entry span { overflow-wrap: anywhere; min-width: 0; }
+
+.mkt { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.mkt-line { font-weight: 600; }
+.tbl-wrap { overflow-x: auto; }
+.mkt table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.mkt th { text-align: right; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); font-weight: 600; padding: 4px 6px; white-space: nowrap; }
+.mkt th:first-child, .mkt td:first-child { text-align: left; }
+.mkt td { text-align: right; padding: 8px 6px; border-top: 1px solid var(--line); white-space: nowrap; }
+.mkt td.up { color: var(--done); font-weight: 600; }
+.mkt td.down { color: var(--blocked); font-weight: 600; }
+.mkt .small { color: var(--ink-soft); font-size: 0.82rem; }
+.tag.risk { background: var(--blocked-bg); color: var(--blocked); }
+.amt { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+.posform { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; align-items: end; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field label { font-size: 0.75rem; font-weight: 600; color: var(--ink-soft); letter-spacing: 0.04em; text-transform: uppercase; }
+.field input { font: inherit; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); width: 100%; min-width: 0; }
+.field input:focus-visible, .add-btn:focus-visible, .rm:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.add-btn { font: 600 0.95rem var(--font-body); padding: 10px 14px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+.rm { font: 600 0.8rem var(--font-body); padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--ink-soft); cursor: pointer; }
+.rm.armed { border-color: var(--blocked); color: var(--blocked); }
+.stp { font-weight: 600; font-size: 0.8rem; padding: 2px 8px; border-radius: 99px; background: var(--surface-2); color: var(--ink-soft); }
+.stp.ok { background: var(--done-bg); color: var(--done); }
+.stp.near { background: var(--doing-bg); color: var(--doing); }
+.stp.hit { background: var(--blocked-bg); color: var(--blocked); }
+.mkt tfoot td { font-weight: 700; }
+.empty, .notice { background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; padding: 14px; color: var(--ink-soft); }
+.foot { color: var(--ink-soft); font-size: 0.82rem; }
+@media (prefers-reduced-motion: reduce) { .bar > i { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="label" id="today">Today</div>
+    <h1>Daily Monitor</h1>
+    <p class="sub">Every task, who owns it, and whether it is done. Tap a circle to change its status.</p>
+  </header>
+
+  <div id="notice" class="notice" hidden></div>
+
+  <div class="summary" aria-live="polite">
+    <div class="sum-row">
+      <div class="big"><span id="doneN">0</span><small> of <span id="totalN">0</span> done</small></div>
+      <div class="counts" id="counts"></div>
+    </div>
+    <div class="bar" role="progressbar" aria-label="Tasks done" aria-valuemin="0" aria-valuemax="100" id="bar"><i id="barFill"></i></div>
+  </div>
+
+  <div class="now" id="now" hidden>
+    <div class="label">Right now</div>
+    <div class="now-title" id="nowTitle"></div>
+    <div class="now-note" id="nowNote"></div>
+  </div>
+
+  <section>
+    <h2>Today</h2>
+    <div class="list" id="listNow"></div>
+  </section>
+
+  <section>
+    <h2>Monthly budget</h2>
+    <p class="sub">What goes out every month. Green is confirmed, amber is an estimate until you check it.</p>
+    <div id="budget"></div>
+  </section>
+
+  <section>
+    <h2>Money watch</h2>
+    <p class="sub">Bills, payments, accounts, and things you are thinking of buying. Tap the circle when one is handled.</p>
+    <div class="list" id="money"></div>
+  </section>
+
+  <section>
+    <h2>Markets</h2>
+    <div id="market"></div>
+  </section>
+
+  <section>
+    <h2>Stocks you own</h2>
+    <p class="sub">Add each stock with the price you paid and your stop-loss price. The board shows your gain or loss and warns you when a price gets close to your stop.</p>
+    <div id="positions"></div>
+    <form id="posForm" class="posform" novalidate>
+      <div class="field"><label for="pTicker">Ticker</label><input id="pTicker" autocomplete="off" maxlength="6" placeholder="AAPL" required></div>
+      <div class="field"><label for="pShares">Shares</label><input id="pShares" inputmode="decimal" placeholder="10" required></div>
+      <div class="field"><label for="pBuy">Price paid</label><input id="pBuy" inputmode="decimal" placeholder="150.00" required></div>
+      <div class="field"><label for="pStop">Stop loss</label><input id="pStop" inputmode="decimal" placeholder="138.00" required></div>
+      <button type="submit" class="add-btn" id="pAdd">Add stock</button>
+    </form>
+    <div class="small" id="posMsg" role="status"></div>
+    <p class="small">A stop loss limits how much you can lose. It does not guarantee a profit, and in a fast drop the sale price can land below your stop. Prices here refresh when the market watch agent runs, not every second. Only invest money you do not need for bills.</p>
+  </section>
+
+  <section>
+    <h2>This week</h2>
+    <div class="list" id="listWeek"></div>
+  </section>
+
+  <section>
+    <h2>Agent work</h2>
+    <div class="list" id="listAgents"></div>
+  </section>
+
+  <section>
+    <h2>Your four agents</h2>
+    <div class="agents" id="agents"></div>
+  </section>
+
+  <section>
+    <h2>Activity</h2>
+    <div class="log" id="log"></div>
+  </section>
+
+  <p class="foot">Agents write their progress here after each run. Nothing is sent or changed in your accounts without your yes.</p>
+</div>
+
+<script>
+(function () {
+  var NEXT = { todo: "doing", doing: "done", done: "todo", blocked: "todo" };
+  var LABEL = { todo: "To do", doing: "In progress", done: "Done", blocked: "Blocked" };
+  var tasks = [], agents = [], logs = [], market = null, money = [], positions = [], budget = [];
+  var MNEXT = { open: "done", done: "open" };
+  var armedRm = null;
+  function num(v) { var n = parseFloat(String(v == null ? "" : v).replace(/[$,\s]/g, "")); return isFinite(n) ? n : NaN; }
+  function usd(n) { return (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString([], { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  var busy = {};
+  var dbRef = null;
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function byOrder(a, b) { return (a.order || 0) - (b.order || 0); }
+  function fmtTime(iso) {
+    try {
+      var d = new Date(iso);
+      if (isNaN(d)) return "";
+      return d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    } catch (e) { return ""; }
+  }
+
+  try {
+    document.getElementById("today").textContent = new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+  } catch (e) {}
+
+  function showNotice(msg) {
+    var n = document.getElementById("notice");
+    n.textContent = msg;
+    n.hidden = !msg;
+  }
+
+  function taskNode(t) {
+    var row = el("div", "task" + (t.status === "done" ? " done" : ""));
+    var btn = el("button", "check", t.status === "done" ? "✓" : t.status === "doing" ? "…" : t.status === "blocked" ? "!" : "");
+    btn.type = "button";
+    btn.dataset.s = t.status;
+    btn.setAttribute("aria-label", t.title + ": " + LABEL[t.status] + ". Tap to change to " + LABEL[NEXT[t.status] || "doing"] + ".");
+    btn.addEventListener("click", function () { advance(t); });
+    var main = el("div", "t-main");
+    main.appendChild(el("div", "t-title", t.title));
+    if (t.note) main.appendChild(el("div", "t-note", t.note));
+    var meta = el("div", "t-meta");
+    meta.appendChild(el("span", "tag" + (t.owner === "You" ? " you" : ""), t.owner || "You"));
+    var st = el("span", "state", LABEL[t.status] || "To do");
+    st.dataset.s = t.status;
+    meta.appendChild(st);
+    if (t.due) meta.appendChild(el("span", "", "Due " + t.due));
+    main.appendChild(meta);
+    row.appendChild(btn);
+    row.appendChild(main);
+    return row;
+  }
+
+  function fillList(id, items, emptyText) {
+    var host = document.getElementById(id);
+    host.textContent = "";
+    if (!items.length) { host.appendChild(el("div", "empty", emptyText)); return; }
+    items.forEach(function (t) { host.appendChild(taskNode(t)); });
+  }
+
+  function render() {
+    var done = tasks.filter(function (t) { return t.status === "done"; }).length;
+    var doing = tasks.filter(function (t) { return t.status === "doing"; }).length;
+    var blocked = tasks.filter(function (t) { return t.status === "blocked"; }).length;
+    var todo = tasks.length - done - doing - blocked;
+    document.getElementById("doneN").textContent = done;
+    document.getElementById("totalN").textContent = tasks.length;
+    var pct = tasks.length ? Math.round(done / tasks.length * 100) : 0;
+    document.getElementById("barFill").style.width = pct + "%";
+    document.getElementById("bar").setAttribute("aria-valuenow", pct);
+    var counts = document.getElementById("counts");
+    counts.textContent = "";
+    var p1 = el("span", "pill", todo + " to do");
+    var p2 = el("span", "pill doing", doing + " in progress");
+    var p3 = el("span", "pill done", done + " done");
+    counts.appendChild(p1); counts.appendChild(p2); counts.appendChild(p3);
+    if (blocked) counts.appendChild(el("span", "pill blocked", blocked + " blocked"));
+
+    var open = tasks.filter(function (t) { return t.group === "now" && t.status !== "done"; });
+    var cur = open.filter(function (t) { return t.status === "doing"; })[0] || open.filter(function (t) { return t.status === "blocked"; })[0] || open[0];
+    var now = document.getElementById("now");
+    if (cur) {
+      now.hidden = false;
+      document.getElementById("nowTitle").textContent = cur.title;
+      document.getElementById("nowNote").textContent = cur.note || "";
+    } else {
+      now.hidden = tasks.length === 0;
+      document.getElementById("nowTitle").textContent = tasks.length ? "Everything for today is done." : "";
+      document.getElementById("nowNote").textContent = tasks.length ? "Rest counts as a win." : "";
+    }
+
+    fillList("listNow", tasks.filter(function (t) { return t.group === "now"; }), "Nothing scheduled for today yet.");
+    fillList("listWeek", tasks.filter(function (t) { return t.group === "week"; }), "Nothing else this week yet.");
+    fillList("listAgents", tasks.filter(function (t) { return t.group === "agents"; }), "No agent work logged yet.");
+
+    renderBudget();
+    renderMarket();
+    renderMoney();
+    renderPositions();
+
+    var ah = document.getElementById("agents");
+    ah.textContent = "";
+    if (!agents.length) ah.appendChild(el("div", "empty", "Agents will appear here after their first run."));
+    agents.forEach(function (a) {
+      var c = el("div", "agent");
+      var h = el("h3", "", a.name);
+      var d = el("span", "dot", a.statusLabel || "Ready");
+      d.dataset.s = a.status || "ready";
+      h.appendChild(d);
+      c.appendChild(h);
+      c.appendChild(el("div", "role", a.role || ""));
+      c.appendChild(el("div", "last", a.lastRun ? "Last run " + fmtTime(a.lastRun) + ". " + (a.lastResult || "") : (a.lastResult || "Not run yet.")));
+      ah.appendChild(c);
+    });
+
+    var lh = document.getElementById("log");
+    lh.textContent = "";
+    if (!logs.length) lh.appendChild(el("div", "empty", "Activity will show here as agents finish work."));
+    logs.forEach(function (l) {
+      var e = el("div", "entry");
+      e.appendChild(el("time", "", fmtTime(l.ts)));
+      var s = el("span");
+      s.appendChild(el("b", "", (l.who || "") + ": "));
+      s.appendChild(document.createTextNode(l.text || ""));
+      e.appendChild(s);
+      lh.appendChild(e);
+    });
+  }
+
+  function mktTable(rows, firstHead) {
+    var wrap = el("div", "tbl-wrap");
+    var tb = el("table");
+    var head = el("tr");
+    [firstHead, "Last", "Change", "Day high", "Day low", "52-wk high", "52-wk low"].forEach(function (h) { head.appendChild(el("th", "", h)); });
+    var thead = el("thead"); thead.appendChild(head); tb.appendChild(thead);
+    var body = el("tbody");
+    rows.forEach(function (r) {
+      var tr = el("tr");
+      var ch = String(r.change || "");
+      tr.appendChild(el("td", "", r.name || r.ticker || ""));
+      tr.appendChild(el("td", "", r.close || "-"));
+      tr.appendChild(el("td", ch.charAt(0) === "+" ? "up" : ch.charAt(0) === "-" ? "down" : "", ch || "-"));
+      tr.appendChild(el("td", "", r.dayHigh || "-"));
+      tr.appendChild(el("td", "", r.dayLow || "-"));
+      tr.appendChild(el("td", "", r.wkHigh || "-"));
+      tr.appendChild(el("td", "", r.wkLow || "-"));
+      body.appendChild(tr);
+    });
+    tb.appendChild(body);
+    wrap.appendChild(tb);
+    return wrap;
+  }
+
+  function renderMarket() {
+    var host = document.getElementById("market");
+    host.textContent = "";
+    if (!market) { host.appendChild(el("div", "empty", "The market watch agent posts the day's indexes and your watchlist here.")); return; }
+    var box = el("div", "mkt");
+    if (market.oneLine) box.appendChild(el("div", "mkt-line", market.oneLine));
+    if (market.indexes && market.indexes.length) box.appendChild(mktTable(market.indexes, "Index"));
+    box.appendChild(el("div", "label", "Your watchlist"));
+    if (market.watchlist && market.watchlist.length) box.appendChild(mktTable(market.watchlist, "Stock"));
+    else box.appendChild(el("div", "small", "No stocks yet. Tell Claude which stocks you want to follow and they will show here."));
+    if (market.worthKnowing) box.appendChild(el("div", "small", "Worth knowing: " + market.worthKnowing));
+    box.appendChild(el("div", "small", "As of " + (market.asOf || "unknown") + (market.source ? ". Source: " + market.source : "") + ". Information only, not financial advice."));
+    host.appendChild(box);
+  }
+
+  function renderBudget() {
+    var host = document.getElementById("budget");
+    host.textContent = "";
+    if (!budget.length) { host.appendChild(el("div", "empty", "Your monthly subscriptions will be listed here with a running total.")); return; }
+    var box = el("div", "mkt");
+    var confirmed = 0, est = 0, hasEst = false;
+    budget.forEach(function (b) {
+      var amt = num(b.amount);
+      var row = el("div", "pos");
+      var left = el("div");
+      left.appendChild(el("div", "t-title", b.title || ""));
+      if (b.note) left.appendChild(el("div", "pos-sub", b.note));
+      row.appendChild(left);
+      var right = el("div", "pos-right");
+      right.appendChild(el("div", "pos-pl", isFinite(amt) ? usd(amt) + "/mo" : "?"));
+      right.appendChild(el("span", "stp " + (b.estimate ? "near" : "ok"), b.estimate ? "estimate" : "confirmed"));
+      row.appendChild(right);
+      box.appendChild(row);
+      if (isFinite(amt)) { if (b.estimate) { est += amt; hasEst = true; } else confirmed += amt; }
+    });
+    var tot = el("div", "pos");
+    var tl = el("div"); tl.appendChild(el("div", "t-title", "Total each month"));
+    tot.appendChild(tl);
+    var tr = el("div", "pos-right");
+    tr.appendChild(el("div", "pos-pl", usd(confirmed + est) + "/mo"));
+    if (hasEst) tr.appendChild(el("div", "pos-sub", usd(confirmed) + " confirmed + " + usd(est) + " estimated"));
+    tot.appendChild(tr);
+    box.appendChild(tot);
+    host.appendChild(box);
+  }
+
+  function renderMoney() {
+    var host = document.getElementById("money");
+    host.textContent = "";
+    if (!money.length) { host.appendChild(el("div", "empty", "Bills, payments, and purchases you are watching will show here.")); return; }
+    money.forEach(function (m) {
+      var done = m.status === "done";
+      var row = el("div", "task" + (done ? " done" : ""));
+      var btn = el("button", "check", done ? "✓" : "");
+      btn.type = "button";
+      btn.dataset.s = done ? "done" : (m.risk ? "blocked" : "todo");
+      if (m.risk && !done) btn.textContent = "!";
+      btn.setAttribute("aria-label", m.title + ": " + (done ? "handled" : "open") + ". Tap to mark " + (done ? "open" : "handled") + ".");
+      btn.addEventListener("click", function () {
+        if (!dbRef || busy["m" + m.id]) return;
+        busy["m" + m.id] = true;
+        dbRef.doc("money/" + m.id).update({ status: MNEXT[m.status] || "done", updated: new Date().toISOString() })
+          .catch(function () { showNotice("That change did not save. Check that you are signed in, then try again."); })
+          .then(function () { busy["m" + m.id] = false; });
+      });
+      var main = el("div", "t-main");
+      main.appendChild(el("div", "t-title", m.title));
+      if (m.note) main.appendChild(el("div", "t-note", m.note));
+      var meta = el("div", "t-meta");
+      if (m.kind) meta.appendChild(el("span", "tag" + (m.risk ? " risk" : ""), m.kind));
+      if (m.amount) meta.appendChild(el("span", "amt", m.amount));
+      if (m.due) meta.appendChild(el("span", "", m.due));
+      var st = el("span", "state", done ? "Handled" : (m.statusLabel || "Open"));
+      st.dataset.s = done ? "done" : (m.risk ? "blocked" : "todo");
+      meta.appendChild(st);
+      main.appendChild(meta);
+      row.appendChild(btn);
+      row.appendChild(main);
+      host.appendChild(row);
+    });
+  }
+
+  function renderPositions() {
+    var host = document.getElementById("positions");
+    host.textContent = "";
+    if (!positions.length) { host.appendChild(el("div", "empty", "No stocks added yet. Use the form below to add one, with your stop-loss price.")); return; }
+    var box = el("div", "mkt");
+    var wrap = el("div", "tbl-wrap");
+    var tb = el("table");
+    var head = el("tr");
+    ["Stock", "Shares", "Paid", "Last", "Gain / loss", "Stop", "Status", ""].forEach(function (h) { head.appendChild(el("th", "", h)); });
+    var thead = el("thead"); thead.appendChild(head); tb.appendChild(thead);
+    var body = el("tbody");
+    var totalPL = 0, priced = 0;
+    positions.forEach(function (p) {
+      var sh = num(p.shares), buy = num(p.buy), stop = num(p.stop), last = num(p.lastPrice);
+      var tr = el("tr");
+      tr.appendChild(el("td", "", p.ticker || ""));
+      tr.appendChild(el("td", "", isFinite(sh) ? String(sh) : "-"));
+      tr.appendChild(el("td", "", isFinite(buy) ? usd(buy) : "-"));
+      tr.appendChild(el("td", "", isFinite(last) ? usd(last) : "-"));
+      var plTd;
+      if (isFinite(last) && isFinite(buy) && isFinite(sh)) {
+        var pl = (last - buy) * sh;
+        var pct = buy ? (last - buy) / buy * 100 : 0;
+        totalPL += pl; priced++;
+        plTd = el("td", pl > 0 ? "up" : pl < 0 ? "down" : "", (pl > 0 ? "+" : "") + usd(pl) + " (" + (pct > 0 ? "+" : "") + pct.toFixed(1) + "%)");
+      } else plTd = el("td", "", "-");
+      tr.appendChild(plTd);
+      tr.appendChild(el("td", "", isFinite(stop) ? usd(stop) : "-"));
+      var sTd = el("td");
+      var badge;
+      if (!isFinite(last)) badge = el("span", "stp", "Waiting for price");
+      else if (isFinite(stop) && last <= stop) badge = el("span", "stp hit", "At or below stop. Review now");
+      else if (isFinite(stop) && (last - stop) / last < 0.05) badge = el("span", "stp near", "Within 5% of stop");
+      else badge = el("span", "stp ok", "Above stop");
+      sTd.appendChild(badge);
+      tr.appendChild(sTd);
+      var rTd = el("td");
+      var rm = el("button", "rm" + (armedRm === p.id ? " armed" : ""), armedRm === p.id ? "Tap again to remove" : "Remove");
+      rm.type = "button";
+      rm.addEventListener("click", function () {
+        if (!dbRef) return;
+        if (armedRm !== p.id) { armedRm = p.id; renderPositions(); return; }
+        armedRm = null;
+        dbRef.doc("positions/" + p.id).delete().catch(function () { showNotice("Could not remove that stock. Try again."); });
+      });
+      rTd.appendChild(rm);
+      tr.appendChild(rTd);
+      body.appendChild(tr);
+    });
+    tb.appendChild(body);
+    if (priced) {
+      var tf = el("tfoot"), fr = el("tr");
+      fr.appendChild(el("td", "", "Total"));
+      fr.appendChild(el("td")); fr.appendChild(el("td")); fr.appendChild(el("td"));
+      fr.appendChild(el("td", totalPL > 0 ? "up" : totalPL < 0 ? "down" : "", (totalPL > 0 ? "+" : "") + usd(totalPL)));
+      fr.appendChild(el("td")); fr.appendChild(el("td")); fr.appendChild(el("td"));
+      tf.appendChild(fr); tb.appendChild(tf);
+    }
+    wrap.appendChild(tb);
+    box.appendChild(wrap);
+    var upd = positions.map(function (p) { return p.lastUpdated; }).filter(Boolean).sort().pop();
+    box.appendChild(el("div", "small", upd ? "Prices as of " + fmtTime(upd) + "." : "Prices fill in at the next market watch run."));
+    host.appendChild(box);
+  }
+
+  document.getElementById("posForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var msg = document.getElementById("posMsg");
+    var ticker = document.getElementById("pTicker").value.trim().toUpperCase();
+    var shares = num(document.getElementById("pShares").value);
+    var buy = num(document.getElementById("pBuy").value);
+    var stop = num(document.getElementById("pStop").value);
+    if (!/^[A-Z][A-Z.\-]{0,5}$/.test(ticker)) { msg.textContent = "Enter a ticker symbol, like AAPL."; return; }
+    if (!(shares > 0)) { msg.textContent = "Enter how many shares you own."; return; }
+    if (!(buy > 0)) { msg.textContent = "Enter the price you paid per share."; return; }
+    if (!(stop > 0)) { msg.textContent = "Enter your stop-loss price per share."; return; }
+    if (!dbRef) { msg.textContent = "Sign in to claude.ai to save stocks."; return; }
+    var btn = document.getElementById("pAdd");
+    btn.disabled = true;
+    dbRef.collection("positions").add({ ticker: ticker, shares: shares, buy: buy, stop: stop, added: new Date().toISOString() }).then(function () {
+      msg.textContent = ticker + " added." + (stop >= buy ? " Note: your stop is at or above the price you paid." : "");
+      document.getElementById("posForm").reset();
+    }).catch(function () {
+      msg.textContent = "That did not save. Check that you are signed in, then try again.";
+    }).then(function () { btn.disabled = false; });
+  });
+
+  function advance(t) {
+    if (!dbRef || busy[t.id]) return;
+    busy[t.id] = true;
+    var next = NEXT[t.status] || "doing";
+    dbRef.doc("tasks/" + t.id).update({ status: next, updated: new Date().toISOString() }).then(function () {
+      showNotice("");
+    }).catch(function () {
+      showNotice("That change did not save. Check that you are signed in, then try again.");
+    }).then(function () { busy[t.id] = false; });
+  }
+
+  function onErr() { showNotice("The live board lost its connection. Reload the page to reconnect."); }
+
+  render();
+
+  var cl = window.claude;
+  if (!cl || !cl.use) { showNotice("Open this page in claude.ai to see live status."); return; }
+  cl.use("db").then(function (db) {
+    if (!db) { showNotice("Sign in to claude.ai to see your live board."); return; }
+    dbRef = db;
+    db.collection("tasks").onSnapshot(function (snap) {
+      tasks = snap.docs.map(function (d) { var x = d.data() || {}; x.id = d.id; if (!x.status) x.status = "todo"; return x; }).sort(byOrder);
+      render();
+    }, onErr);
+    db.collection("agents").onSnapshot(function (snap) {
+      agents = snap.docs.map(function (d) { var x = d.data() || {}; x.id = d.id; return x; }).sort(byOrder);
+      render();
+    }, onErr);
+    db.collection("budget").onSnapshot(function (snap) {
+      budget = snap.docs.map(function (d) { var x = d.data() || {}; x.id = d.id; return x; }).sort(byOrder);
+      render();
+    }, onErr);
+    db.collection("money").onSnapshot(function (snap) {
+      money = snap.docs.map(function (d) { var x = d.data() || {}; x.id = d.id; if (!x.status) x.status = "open"; return x; }).sort(byOrder);
+      render();
+    }, onErr);
+    db.collection("positions").onSnapshot(function (snap) {
+      positions = snap.docs.map(function (d) { var x = d.data() || {}; x.id = d.id; return x; })
+        .sort(function (a, b) { return String(a.ticker).localeCompare(String(b.ticker)); });
+      render();
+    }, onErr);
+    db.doc("market/today").onSnapshot(function (snap) {
+      market = snap.exists ? snap.data() : null;
+      render();
+    }, onErr);
+    db.collection("log").orderBy("ts", "desc").limit(60).onSnapshot(function (snap) {
+      logs = snap.docs.map(function (d) { return d.data() || {}; });
+      render();
+    }, onErr);
+  }).catch(function () { showNotice("The live board is not available right now."); });
+})();
+</script>
+
+</body></html>
