@@ -12,7 +12,7 @@ Everything stays in ~/.letsgetitdone-wifi.json on this computer. The device
 list leaves it only if you use "ask", which sends the report to Claude.
 """
 import fcntl, json, os, re, shutil, socket, subprocess, sys, threading, time, webbrowser
-from concurrent.futures import ThreadPoolExecutor, wait
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -102,18 +102,20 @@ def network():
         if not gw or not dev:
             return None
         ip = run("ipconfig", "getifaddr", dev[1]).strip()
-        mac = re.search(r"ether (\S+)", run("ifconfig", dev[1]))
+        info = run("ifconfig", dev[1])
+        mac, mask = re.search(r"ether (\S+)", info), re.search(r"netmask 0x([0-9a-f]{8})", info)
+        bits = bin(int(mask[1], 16)).count("1") if mask else 24
     else:
         gw = re.search(r"default via ([\d.]+)", run("ip", "route"))
         dev = re.search(r"default .*?dev (\S+)", run("ip", "route"))
         if not gw or not dev:
             return None
-        m = re.search(r"inet ([\d.]+)", run("ip", "-4", "addr", "show", dev[1]))
-        ip = m[1] if m else ""
+        m = re.search(r"inet ([\d.]+)/(\d+)", run("ip", "-4", "addr", "show", dev[1]))
+        ip, bits = (m[1], int(m[2])) if m else ("", 24)
         mac = re.search(r"link/ether (\S+)", run("ip", "link", "show", dev[1]))
     if not ip or not mac:
         return None
-    return {"dev": dev[1], "router": gw[1], "ip": ip, "mac": norm_mac(mac[1])}
+    return {"dev": dev[1], "router": gw[1], "ip": ip, "mac": norm_mac(mac[1]), "bits": bits}
 
 
 def arp_table():
@@ -135,7 +137,7 @@ def knock(ip):
     run("ping", "-c", "1", "-W", "500" if MAC_OS else "1", ip, timeout=4)
 
 
-def smart_names():
+def smart_names(names):
     """TVs, speakers and consoles announce themselves when asked (SSDP)."""
     ask = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\n"
            "MX: 2\r\nST: ssdp:all\r\n\r\n").encode()
@@ -152,7 +154,7 @@ def smart_names():
                     where.setdefault(ip, m[1].decode("ascii", "ignore"))
     except OSError:
         pass
-    names, web = {}, build_opener(ProxyHandler({}), NoRedirect)
+    web = build_opener(ProxyHandler({}), NoRedirect)
     for ip, url in list(where.items())[:30]:
         try:
             u = urlparse(url)
@@ -162,13 +164,13 @@ def smart_names():
             m = re.search(r"<friendlyName>([^<]+)", page)
             if m:
                 names[ip] = clean(m[1])
-        except (OSError, ValueError):
+        except Exception:   # a device can answer with anything; a bad answer only costs its name
             pass
-    return names
 
 
-def names_for(ips):
-    names = {}
+def names_for(ips, limit=8):
+    """Names found within the time limit. Slow or stuck devices are left behind."""
+    names, smart = {}, {}
 
     def look(ip):
         try:
@@ -177,12 +179,14 @@ def names_for(ips):
                 names[ip] = re.sub(r"\.(local|lan|home|hsd1\..*)\.?$", "", host)
         except OSError:
             pass
-    pool = ThreadPoolExecutor(32)
-    wait([pool.submit(look, ip) for ip in ips], timeout=6)
-    pool.shutdown(wait=False)
-    result = dict(names)
-    result.update(smart_names())
-    return result
+    jobs = [threading.Thread(target=look, args=(ip,), daemon=True) for ip in ips]
+    jobs.append(threading.Thread(target=smart_names, args=(smart,), daemon=True))
+    end = time.monotonic() + limit
+    for j in jobs:
+        j.start()
+    for j in jobs:
+        j.join(max(0, end - time.monotonic()))
+    return {**names.copy(), **smart.copy()}
 
 
 def talking_to():
@@ -236,6 +240,8 @@ def scan(set_home=False):
         list(pool.map(knock, ["%s.%d" % (base, n) for n in range(1, 255)]))
     table = {ip: mac for ip, mac in arp_table().items()
              if ip.startswith(base + ".") and not ip.endswith(".255") and mac != "ff:ff:ff:ff:ff:ff"}
+    if network() != net or arp_table().get(net["router"]) != router_mac:
+        return problem("The network changed during the scan, so that scan was thrown away.")
     table[net["ip"]] = net["mac"]
     names = names_for(table)
     apps = talking_to()
@@ -274,7 +280,7 @@ def scan(set_home=False):
                     d["online"] = False
                     event("left", mac)
         state["events"] = state["events"][-500:]
-        state.update(scanned=now, problem=None, talking_to=apps)
+        state.update(scanned=now, problem=None, talking_to=apps, partial=net["bits"] < 24)
         save(state)
     for mac in alerts:
         d = state["devices"][mac]
@@ -299,6 +305,9 @@ def report(state):
     notes = []
     if state.get("problem"):
         notes.append(state["problem"])
+    if state.get("partial"):
+        notes.append("Your network is bigger than the 254 addresses checked here, so some devices may be missing. "
+                     "The Xfinity app has the full list.")
     if unknown:
         notes.append("%d device(s) online that you haven't marked as yours yet." % len(unknown))
     elif devs:
@@ -433,7 +442,12 @@ def watch():
     print("Watching your Wi-Fi. Globe: %s\nKeep this window open. Press Ctrl+C to stop.\n" % url)
     webbrowser.open(url)
     while True:
-        r = report(scan())
+        try:
+            r = report(scan())
+        except Exception as e:   # one bad scan must not end the watch
+            print("%s  That scan failed (%s). Trying again in a minute." % (time.strftime("%H:%M"), e), flush=True)
+            time.sleep(EVERY)
+            continue
         on = [d for d in r["devices"] if d["online"]]
         print("%s  %s" % (time.strftime("%H:%M"), r["problem"] or
               "%d online, %d not marked as yours" % (len(on), sum(not d["mine"] for d in on))), flush=True)

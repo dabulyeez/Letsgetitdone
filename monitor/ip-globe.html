@@ -357,7 +357,10 @@ function drawTalk() {
     return `${t.apps.join(", ")} → ${p && !p.error ? (p.isp || "unknown company") + ", " + place(p) : t.ip}`;
   }).join("\n");
 }
+let finding = false;
 async function findPlaces() {
+  if (finding) return;   // one batch at a time; the next poll picks up the rest
+  finding = true;
   // One try per address per visit, 40 at most per scan, so the lookup service isn't hammered.
   const batch = wifi.talking_to.map(t => t.ip).filter(ip => !places[ip] && !looking.has(ip) && !isPrivate(ip)).slice(0, 40);
   batch.forEach(ip => looking.add(ip));
@@ -370,6 +373,7 @@ async function findPlaces() {
       drawTalk(); draw();
     } catch {}
   }
+  finding = false;
 }
 async function post(path, body) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
@@ -378,6 +382,7 @@ async function post(path, body) {
 }
 function deviceCard(d) {
   const c = document.createElement("div");
+  c.dataset.mac = d.mac;
   c.className = "dev" + (d.mine ? " good" : "") + (d.online ? "" : " off");
   c.innerHTML = `<span class="tag"></span><b></b><div class="muted"></div><div class="row"><button></button><button>Rename</button></div>`;
   c.querySelector(".tag").textContent = !d.online ? "GONE" : { router: "ROUTER", this: "THIS MAC" }[d.role] || (d.mine ? "YOURS" : "WHO IS THIS?");
@@ -401,7 +406,11 @@ function showWifi(data) {
   if (same === wifiSeen) return;   // nothing changed, so don't move the page under your finger
   wifiSeen = same;
   $("findings").replaceChildren(...data.findings.map(t => Object.assign(document.createElement("li"), { textContent: t })));
+  // Redrawing the cards would drop keyboard focus, so put it back on the same device's same button.
+  const card = document.activeElement.closest("#devices .dev");
+  const at = card && [...card.querySelectorAll("button")].indexOf(document.activeElement);
   $("devices").replaceChildren(...data.devices.map(deviceCard));
+  if (card) [...$("devices").children].find(c => c.dataset.mac === card.dataset.mac)?.querySelectorAll("button")[at]?.focus({ preventScroll: true });
   if (data.events.length) $("wifiLog").textContent = data.events.map(e => `${new Date(e.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}  ${e.label} ${{ new: "seen for the first time", joined: "came back", left: "left" }[e.what]}`).join("\n");
   drawTalk(); draw();
 }
