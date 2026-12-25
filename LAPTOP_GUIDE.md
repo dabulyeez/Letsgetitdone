@@ -69,6 +69,19 @@ Type these with the slash. They are set up in this repo and they work only from 
 
 ---
 
+### See who is on your Wi-Fi
+
+At home, in a normal Terminal window (not inside Claude):
+
+```
+cd ~/Letsgetitdone
+bin/wifiwatch
+```
+
+Your globe opens with every device on it. Tap **This is mine** on the ones you know. Leave the window open and your Mac tells you when a new device joins. **Ctrl+C** stops it.
+
+---
+
 ## PART 4 — YOUR AGENTS
 
 Six helpers. You don't launch them by hand — Claude calls the right one. This is so you know who does what.
