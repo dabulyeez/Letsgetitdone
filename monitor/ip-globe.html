@@ -124,7 +124,7 @@ code { font: 12px var(--mono); color: var(--warn); overflow-wrap: anywhere; }
 <aside class="hud right">
   <div class="block" id="talkBlock" hidden>
     <h2>What this Mac is connected to</h2>
-    <p class="muted">Blue lines go to the companies' servers your apps are using right now. That's normal traffic, not people watching you. Places come from ipwho.is, which sees those addresses but not your device list.</p>
+    <p class="muted">Blue lines go to servers this Mac's apps are connected to right now. Most Macs have many of these. The list can't prove a connection is safe, so look for apps you don't know, and for screen-sharing apps you didn't open. Places come from ipwho.is, which sees those addresses but not your device list.</p>
     <div class="log" id="talk"></div>
   </div>
   <div class="block">
@@ -190,7 +190,7 @@ function extractIps(text) {
   return [...new Set(found)].filter(ip => !isPrivate(ip));
 }
 async function lookup(ip) {
-  const d = await (await fetch("https://ipwho.is/" + encodeURIComponent(ip))).json();
+  const d = await (await fetch("https://ipwho.is/" + encodeURIComponent(ip), { signal: AbortSignal.timeout(8000) })).json();
   if (!d.success) return { ip, error: d.message || "lookup failed" };
   return { ip, city: d.city, region: d.region, country: d.country, lat: d.latitude, lon: d.longitude,
            isp: (d.connection && (d.connection.isp || d.connection.org)) || "" };
@@ -206,7 +206,14 @@ function log(line) {
 
 // Globe
 const el = $("globe");
-const globe = Globe()(el)
+// If the 3D globe can't load, a stand-in that ignores every call keeps the lists and buttons working.
+function noGlobe() {
+  el.innerHTML = '<p class="muted" style="padding:110px 16px;text-align:center">The 3D globe could not load. Your lists still work.</p>';
+  const stub = new Proxy(function () {}, { get: () => stub, apply: () => stub, set: () => true });
+  return stub;
+}
+function startGlobe() { try { return Globe()(el); } catch { return noGlobe(); } }
+const globe = startGlobe()
   .globeImageUrl(IMG + "earth-night.jpg")
   .bumpImageUrl(IMG + "earth-topology.png")
   .backgroundImageUrl(IMG + "night-sky.png")
@@ -351,14 +358,18 @@ function drawTalk() {
   }).join("\n");
 }
 async function findPlaces() {
-  for (const { ip } of wifi.talking_to.slice(0, 40)) {
-    if (places[ip] || looking.has(ip) || isPrivate(ip)) continue;
-    looking.add(ip);   // one try per visit, so a busy lookup service isn't hammered
-    try { const p = await lookup(ip); if (!p.error) places[ip] = p; } catch {}
+  // One try per address per visit, 40 at most per scan, so the lookup service isn't hammered.
+  const batch = wifi.talking_to.map(t => t.ip).filter(ip => !places[ip] && !looking.has(ip) && !isPrivate(ip)).slice(0, 40);
+  batch.forEach(ip => looking.add(ip));
+  for (const ip of batch) {
+    try {
+      const p = await lookup(ip);
+      if (p.error) continue;
+      places[ip] = p;
+      save(GEO_KEY, Object.fromEntries(Object.entries(places).slice(-300)));
+      drawTalk(); draw();
+    } catch {}
   }
-  const keep = Object.entries(places).slice(-300);
-  save(GEO_KEY, Object.fromEntries(keep));
-  drawTalk(); draw();
 }
 async function post(path, body) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
@@ -374,7 +385,7 @@ function deviceCard(d) {
   c.querySelector(".muted").textContent = `${d.ips.join(", ")} · ${d.mac}` + (d.private_id && d.role === "device" ? " · hides its real ID, usually a phone, tablet or laptop" : "")
     + ` · first seen ${new Date(d.first_seen).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   const [own, rename] = c.querySelectorAll("button");
-  const change = async body => { try { showWifi(await post("/device", { mac: d.mac, mine: d.mine, ...body })); } catch { $("answer").textContent = "That didn't save. Is bin/wifiwatch still running?"; } };
+  const change = async body => { try { showWifi(await post("/device", { mac: d.mac, ...body })); } catch { $("answer").textContent = "That didn't save. Is bin/wifiwatch still running?"; } };
   own.textContent = d.mine ? "Not mine" : "This is mine";
   own.hidden = d.role !== "device";
   own.onclick = () => change({ mine: !d.mine });
@@ -383,6 +394,7 @@ function deviceCard(d) {
 }
 function showWifi(data) {
   wifi = data;
+  findPlaces();
   $("wifiWhen").textContent = data.scanned ? "Last scan " + new Date(data.scanned).toLocaleTimeString()
     + (Date.now() - new Date(data.scanned) > 300000 ? " (old, so this may be out of date)" : "") : "Scanning. The first scan takes about half a minute.";
   const same = JSON.stringify([data.devices.map(d => [d.mac, d.label, d.mine, d.online, d.ips]), data.findings, data.events, data.talking_to]);
@@ -391,7 +403,7 @@ function showWifi(data) {
   $("findings").replaceChildren(...data.findings.map(t => Object.assign(document.createElement("li"), { textContent: t })));
   $("devices").replaceChildren(...data.devices.map(deviceCard));
   if (data.events.length) $("wifiLog").textContent = data.events.map(e => `${new Date(e.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}  ${e.label} ${{ new: "seen for the first time", joined: "came back", left: "left" }[e.what]}`).join("\n");
-  drawTalk(); draw(); findPlaces();
+  drawTalk(); draw();
 }
 async function pollWifi() {
   try { const r = await fetch("/wifi.json"); if (!r.ok) throw 0; showWifi(await r.json()); }

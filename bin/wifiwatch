@@ -11,13 +11,13 @@ Run it the first time at home. It only scans the network it saved as home.
 Everything stays in ~/.letsgetitdone-wifi.json on this computer. The device
 list leaves it only if you use "ask", which sends the report to Claude.
 """
-import json, os, re, shutil, socket, subprocess, sys, threading, time, webbrowser
+import fcntl, json, os, re, shutil, socket, subprocess, sys, threading, time, webbrowser
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
-from urllib.request import ProxyHandler, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
 
 STATE = os.path.expanduser("~/.letsgetitdone-wifi.json")
 PAGES = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "monitor")
@@ -25,8 +25,38 @@ PORT = int(os.environ.get("WIFIWATCH_PORT", "8787"))
 EVERY = 60            # seconds between scans
 GONE_AFTER = 3        # missed scans before a device counts as gone
 MAC_OS = sys.platform == "darwin"
-LOCK = threading.RLock()
 ASKING = threading.Lock()
+
+
+class StateLock:
+    """One writer at a time, across threads and across a second bin/wifiwatch."""
+    def __init__(self):
+        self.threads, self.depth, self.file = threading.RLock(), 0, None
+
+    def __enter__(self):
+        self.threads.acquire()
+        if self.depth == 0:
+            try:
+                self.file = open(STATE + ".lock", "w")
+                fcntl.flock(self.file, fcntl.LOCK_EX)
+            except BaseException:
+                self.threads.release()
+                raise
+        self.depth += 1
+
+    def __exit__(self, *a):
+        self.depth -= 1
+        if self.depth == 0:
+            self.file.close()   # closing lets go of the lock
+        self.threads.release()
+
+
+LOCK = StateLock()
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *a):
+        return None   # a device must not send this computer to some other address
 
 
 def run(*cmd, **kw):
@@ -122,7 +152,7 @@ def smart_names():
                     where.setdefault(ip, m[1].decode("ascii", "ignore"))
     except OSError:
         pass
-    names, web = {}, build_opener(ProxyHandler({}))
+    names, web = {}, build_opener(ProxyHandler({}), NoRedirect)
     for ip, url in list(where.items())[:30]:
         try:
             u = urlparse(url)
@@ -366,7 +396,8 @@ class Handler(SimpleHTTPRequestHandler):
                 d = state["devices"].get(data.get("mac"))
                 if not d:
                     return self.send_error(404)
-                d["mine"] = bool(data.get("mine"))
+                if "mine" in data:
+                    d["mine"] = bool(data["mine"])
                 if "name" in data:
                     d["name"] = clean(data["name"])
                 save(state)
