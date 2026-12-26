@@ -4,6 +4,12 @@
 - `monitor/ip-watch.html`: open it in a browser, paste sign-in activity from Gmail, Shopify, your bank and so on, and every IP shows up on a map. Green is yours, red isn't. It also copies a report you can attach to a police or FTC report, and lists the steps to sign every other device out.
 - `monitor/ip-globe.html`: the same check on a 3D night-side globe. Red lines run from you to every sign-in that isn't yours, and tapping one flies the globe there. It also shows the IP and location every website sees for you, and how to hide it with a VPN. It shares your saved IPs and last results with the flat map.
 - `monitor/login-globe.html`: the published Login Globe (https://claude.ai/artifact/1CdhDJmmhiPRjpTmuzWWm6). It opens on any phone. Claude loads sign-ins from your email security alerts into it, and you tap "This was me" or "Not me" on each one. To republish it, publish this file to that same URL with the Artifact tool.
+- `bin/wifiwatch`: shows every device on your home Wi-Fi, live, on the IP Globe. Run it on your Mac at home and leave the window open. It scans every minute, pops up a notification when a device it has never seen joins, and lists what your Mac itself is connected to.
+  - `bin/wifiwatch` starts it and opens the globe
+  - `bin/wifiwatch ask` scans once and has Claude explain it in plain words
+  - `bin/wifiwatch report` prints the scan as JSON for any AI tool
+  - `bin/wifiwatch home` saves a new router as your home Wi-Fi
+  - The device list is saved only on your Mac, in `~/.letsgetitdone-wifi.json`. It is never put in this repo.
 - `bin/ipcheck`: the same check from the terminal.
   - `bin/ipcheck` shows your IP right now
   - `bin/ipcheck --trust 1.2.3.4` saves an IP as yours

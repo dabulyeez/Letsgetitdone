@@ -125,7 +125,12 @@ Daily Monitor locally). When a board or page URL changes, update it
 everywhere it appears: `bin/monitor`, `bin/start`, `index.html`, the
 skills and every agent file (`grep -rn "artifact/" .`).
 
-`bin/` holds small POSIX `sh` scripts (`monitor`, `start`, `ipcheck`).
+`bin/` holds small POSIX `sh` scripts (`monitor`, `start`, `ipcheck`) and
+`bin/wifiwatch`, a standard-library Python 3.9 script. It scans the home
+Wi-Fi, serves `monitor/` on 127.0.0.1 only, and feeds `ip-globe.html`
+through `/wifi.json`. Its device list lives in
+`~/.letsgetitdone-wifi.json` and never goes in the repo. Device names come
+from strangers' devices, so treat them as untrusted text everywhere.
 `ios/DailyMonitor/` is a separate SwiftUI app with its own README.
 
 ## Checking a change
@@ -138,4 +143,4 @@ skills and every agent file (`grep -rn "artifact/" .`).
 - Any other page: open it in headless Playwright Chromium at 1280px and
   400px wide, light and dark, and check for console errors and sideways
   scrolling.
-- Shell scripts: `sh -n bin/<script>`.
+- Shell scripts: `sh -n bin/<script>`. Python: `python3 -m py_compile`.
